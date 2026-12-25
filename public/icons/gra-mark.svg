@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="GRA">
+  <defs>
+    <linearGradient id="gmBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0B6344"/>
+      <stop offset="100%" stop-color="#042E20"/>
+    </linearGradient>
+    <linearGradient id="gmGold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FDE68A"/>
+      <stop offset="50%" stop-color="#F2C14E"/>
+      <stop offset="100%" stop-color="#C9962B"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="28" fill="url(#gmBg)"/>
+  <rect x="7" y="7" width="114" height="114" rx="22" fill="none" stroke="url(#gmGold)" stroke-width="2.5" stroke-opacity="0.75"/>
+  <path d="M48 34 A22 22 0 0 1 80 34" fill="none" stroke="url(#gmGold)" stroke-width="3.5" stroke-linecap="round"/>
+  <circle cx="64" cy="41" r="3" fill="#F2C14E"/>
+  <text x="64" y="84" text-anchor="middle"
+        font-family="Plus Jakarta Sans, Montserrat, Segoe UI, Helvetica Neue, Arial, sans-serif"
+        font-weight="800" font-size="44" letter-spacing="-1.5"
+        fill="url(#gmGold)">GRA</text>
+  <rect x="34" y="94" width="60" height="3.5" rx="2" fill="url(#gmGold)"/>
+</svg>

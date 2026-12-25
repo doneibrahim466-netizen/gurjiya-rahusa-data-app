@@ -1,0 +1,77 @@
+/* ==============================================================================
+   GURJIYA RAHUSA DATA APP — Design System Tokens
+   Brand Palette: Deep Emerald Dark Green, Crisp White, and Metallic Gold
+   ============================================================================== */
+
+:root {
+  /* Core Brand Greens */
+  --green-950: #022016;
+  --green-900: #042e20;
+  --green-800: #064531;
+  --green-700: #0a5c41;
+  --green-600: #0e7553;
+  --green-500: #149368;
+  --green-100: #e3f5ee;
+  --green-50:  #f2faf6;
+
+  /* Luxury Metallic Gold */
+  --gold-700: #8f6310;
+  --gold-600: #b8841d;
+  --gold-500: #d9a42f;
+  --gold-400: #f2c14e;
+  --gold-300: #f8da85;
+  --gold-100: #fef6df;
+
+  /* Crisp Neutrals */
+  --white:    #ffffff;
+  --surface:  #f6f8f7;
+  --surface-alt: #eef2f0;
+  --border:   #dfe6e2;
+  --border-strong: #c8d3cd;
+  --text-900: #0f211a;
+  --text-700: #2b4239;
+  --text-500: #566e64;
+  --text-400: #7f948b;
+
+  /* Semantic Status */
+  --success-bg: #e6f6ef;
+  --success-fg: #0b6b45;
+  --warn-bg:    #fef5de;
+  --warn-fg:    #8f6007;
+  --danger-bg:  #fdecec;
+  --danger-fg:  #b42318;
+  --info-bg:    #eaf2ff;
+  --info-fg:    #1d4ed8;
+
+  /* Nigerian Telecom Accents */
+  --mtn-bg:     #ffcc00;
+  --mtn-fg:     #141414;
+  --airtel-bg:  #e40000;
+  --airtel-fg:  #ffffff;
+  --glo-bg:     #0b8d32;
+  --glo-fg:     #ffffff;
+  --mob9-bg:    #006d5b;
+  --mob9-fg:    #c5e86c;
+
+  /* Typography */
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+
+  /* Layout */
+  --sidebar-w: 260px;
+  --topbar-h:  68px;
+  --bottomnav-h: 68px;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-xl: 26px;
+
+  /* Shadows */
+  --shadow-xs: 0 1px 2px rgba(4, 46, 32, 0.05);
+  --shadow-sm: 0 4px 14px rgba(4, 46, 32, 0.07);
+  --shadow-md: 0 12px 30px rgba(4, 46, 32, 0.11);
+  --shadow-lg: 0 22px 48px rgba(4, 46, 32, 0.18);
+  --shadow-gold: 0 8px 22px rgba(217, 164, 47, 0.28);
+
+  /* Transitions */
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
