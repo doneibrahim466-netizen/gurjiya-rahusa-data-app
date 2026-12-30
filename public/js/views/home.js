@@ -28,7 +28,7 @@ export async function renderHome(container, { onInstallClick }) {
       <div class="alert alert-warn mb-3">
         ${icons.alert}
         <div>
-          <strong>Live VTU Provider Notice:</strong> Data and airtime fulfillment requires an admin to configure VTpass or Clubkonnect API keys on the server. Wallet funding via Bank Transfer is ready.
+          <strong>Live VTU Provider Notice:</strong> Data and airtime fulfillment requires an admin to configure VTpass, Clubkonnect or VTUAgent API keys on the server. Wallet funding via Bank Transfer is ready.
         </div>
       </div>
     ` : ''}

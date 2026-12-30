@@ -25,7 +25,7 @@ export function renderBuyAirtime(container, { onBalanceChange }) {
         <div class="alert alert-warn mb-3">
           ${icons.alert}
           <div>
-            <strong>VTU Provider Not Configured:</strong> Live airtime top-up requires VTpass or Clubkonnect API keys on the server. No funds will be deducted until configured.
+            <strong>VTU Provider Not Configured:</strong> Live airtime top-up requires VTpass, Clubkonnect or VTUAgent API keys on the server. No funds will be deducted until configured.
           </div>
         </div>
       ` : ''}

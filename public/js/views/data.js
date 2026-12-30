@@ -32,7 +32,7 @@ export function renderBuyData(container, { query, onBalanceChange }) {
         <div class="alert alert-warn mb-3">
           ${icons.alert}
           <div>
-            <strong>VTU Provider Not Configured:</strong> Live data delivery requires VTpass or Clubkonnect credentials in the server environment. You can browse bundles now, and no wallet funds will be charged until live fulfillment is enabled.
+            <strong>VTU Provider Not Configured:</strong> Live data delivery requires VTpass, Clubkonnect or VTUAgent credentials in the server environment. You can browse bundles now, and no wallet funds will be charged until live fulfillment is enabled.
           </div>
         </div>
       ` : ''}
