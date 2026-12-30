@@ -141,7 +141,10 @@ export async function renderAdmin(container, { onCatalogRefresh }) {
       <div class="card card-lg">
         <div class="flex justify-between items-center wrap gap-2 mb-3">
           <div><h3 class="card-title">Manage Data Prices</h3><p class="card-sub">Set cost price, selling price (₦), provider code, and availability.</p></div>
-          <button class="btn btn-primary btn-sm" id="add-plan-btn">${icons.plus} Add Bundle</button>
+          <div class="flex gap-1 wrap">
+            <button class="btn btn-outline btn-sm" id="sync-vtuagent-btn">Sync VTUAgent Plans</button>
+            <button class="btn btn-primary btn-sm" id="add-plan-btn">${icons.plus} Add Bundle</button>
+          </div>
         </div>
         <div class="table-wrap">
           <table class="data-table">
@@ -472,6 +475,23 @@ export async function renderAdmin(container, { onCatalogRefresh }) {
     });
 
     // Data plan handlers
+    container.querySelector('#sync-vtuagent-btn')?.addEventListener('click', async (e) => {
+      if (!confirm('Sync data plans from VTUAgent? Real VTUAgent plans will be created/updated (selling price = cost + 10%, rounded up to the nearest ₦10, unless your current selling price is already above cost), and placeholder plans that are not real VTUAgent plans will be hidden from customers.')) return;
+      const btn = e.currentTarget;
+      btn.disabled = true;
+      btn.textContent = 'Syncing…';
+      try {
+        const res = await api.post('/admin/plans/sync-vtuagent', {});
+        toast(res.message || 'VTUAgent plans synced!', 'success');
+        if (onCatalogRefresh) await onCatalogRefresh();
+        await loadTab();
+        render();
+      } catch (err) {
+        toast(err.message, 'error');
+        btn.disabled = false;
+        btn.textContent = 'Sync VTUAgent Plans';
+      }
+    });
     container.querySelector('#add-plan-btn')?.addEventListener('click', () => openPlanModal());
     container.querySelectorAll('[data-edit-plan]').forEach((btn) => {
       btn.addEventListener('click', () => openPlanModal(plans.find((p) => p.id === btn.dataset.editPlan)));
