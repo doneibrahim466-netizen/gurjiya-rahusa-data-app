@@ -37,6 +37,10 @@ services:
         sync: false
       - key: VTPASS_SECRET_KEY
         sync: false
+      - key: VTUAGENT_BASE_URL
+        value: https://api.vtuagent.com
+      - key: VTUAGENT_API_KEY
+        sync: false
       - key: PAYSTACK_SECRET_KEY
         sync: false
       - key: PAYSTACK_PUBLIC_KEY

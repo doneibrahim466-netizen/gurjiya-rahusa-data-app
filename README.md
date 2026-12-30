@@ -76,6 +76,21 @@ CLUBKONNECT_USER_ID=your_user_id
 CLUBKONNECT_API_KEY=your_api_key
 ```
 
+### Option C: VTUAgent
+```env
+VTU_PROVIDER=vtuagent
+VTUAGENT_BASE_URL=https://api.vtuagent.com
+VTUAGENT_API_KEY=your_vtuagent_api_key
+```
+Generate the key in the VTUAgent dashboard (Settings → API Keys) after API
+approval, and fund the VTUAgent wallet — purchases are debited from it.
+For data, each plan's **Provider Code** must be the `plan_id` returned by
+`GET https://api.vtuagent.com/v1/data/plans` for your account (only plans
+with a non-null `plan_id` can be bought). Airtime needs no code; the
+network is sent as `mtn` / `airtel` / `glo` / `etisalat` (9mobile).
+`200` = delivered, `202` = pending, `424` = failed and VTUAgent wallet
+refunded; the customer's wallet is refunded on any failure.
+
 > Make sure each plan's **Provider Code** in the Admin Dashboard → *Data Prices* matches your chosen provider's exact variation/plan code.
 
 ## Connecting Paystack
