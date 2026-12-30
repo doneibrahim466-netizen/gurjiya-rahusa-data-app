@@ -18,6 +18,107 @@ const router = express.Router();
 // Every admin route requires authenticated admin role
 router.use(requireAuth, requireAdmin);
 
+// --- VTUAgent data-plan sync helpers ---
+const VTUAGENT_NETWORK_MAP = {
+  mtn: 'MTN',
+  airtel: 'AIRTEL',
+  glo: 'GLO',
+  etisalat: '9MOBILE',
+  '9mobile': '9MOBILE',
+  '9-mobile': '9MOBILE'
+};
+
+function firstText(...values) {
+  for (const value of values) {
+    if (value !== null && value !== undefined && String(value).trim() !== '') {
+      return String(value).trim();
+    }
+  }
+  return '';
+}
+
+function truncate(value, max) {
+  return String(value).slice(0, max);
+}
+
+function mapVtuAgentPlanType(rawType, fallback = 'SME') {
+  const type = String(rawType || '').toLowerCase();
+  if (type.includes('awoof')) return 'AWOOF';
+  if (type.includes('gift')) return 'GIFTING';
+  if (type.includes('corporate') || type.includes('cg')) return 'CORPORATE';
+  if (type.includes('sme')) return 'SME';
+  return fallback;
+}
+
+function deriveSizeLabel(plan, planId, name) {
+  const explicit = firstText(
+    plan.size_label, plan.size, plan.data_size, plan.volume,
+    plan.data_volume, plan.bundle_size, plan.capacity
+  );
+  if (explicit) {
+    // A bare number is treated as GB (e.g. 1 -> "1GB", 0.5 -> "500MB").
+    if (/^\d+(\.\d+)?$/.test(explicit)) {
+      const gb = Number(explicit);
+      return gb < 1 ? `${Math.round(gb * 1000)}MB` : `${gb}GB`;
+    }
+    return truncate(explicit.replace(/\s+/g, ''), 30);
+  }
+  const match = `${name} ${planId}`.match(/(\d+(?:\.\d+)?)\s*(GB|MB)/i);
+  if (match) return `${match[1]}${match[2].toUpperCase()}`;
+  return truncate(planId, 30);
+}
+
+function deriveValidity(plan, planId, name) {
+  const explicit = firstText(
+    plan.validity, plan.validity_label, plan.duration, plan.expiry, plan.valid_for
+  );
+  if (explicit) {
+    if (/^\d+$/.test(explicit)) {
+      const days = Number(explicit);
+      return `${days} Day${days === 1 ? '' : 's'}`;
+    }
+    return truncate(explicit, 40);
+  }
+  const days = plan.validity_days ?? plan.duration_days ?? plan.days;
+  if (days !== null && days !== undefined && Number.isFinite(Number(days)) && Number(days) > 0) {
+    const n = Number(days);
+    return `${n} Day${n === 1 ? '' : 's'}`;
+  }
+  const match = `${name} ${planId}`.match(/(\d+)\s*(?:days?|d)\b/i)
+    || planId.match(/[_-](\d+)d(?:$|[_-])/i);
+  if (match) {
+    const n = Number(match[1]);
+    return `${n} Day${n === 1 ? '' : 's'}`;
+  }
+  if (/daily/i.test(`${name} ${planId}`)) return '1 Day';
+  if (/weekly/i.test(`${name} ${planId}`)) return '7 Days';
+  if (/monthly/i.test(`${name} ${planId}`)) return '30 Days';
+  return '30 Days';
+}
+
+function normalizeVtuAgentPlan(plan) {
+  if (!plan || typeof plan !== 'object') return null;
+  const planId = firstText(plan.plan_id);
+  if (!planId || planId.length > 80) return null;
+  const network = VTUAGENT_NETWORK_MAP[String(plan.network || '').trim().toLowerCase()];
+  if (!network) return null;
+  const cost = Number(plan.price ?? plan.cost_price ?? plan.api_price ?? plan.amount);
+  if (!Number.isFinite(cost) || cost <= 0) return null;
+  const name = truncate(
+    firstText(plan.name, plan.title, plan.plan_name, plan.description, plan.label) || planId,
+    100
+  );
+  return {
+    network,
+    rawType: firstText(plan.plan_type, plan.type, plan.category),
+    name,
+    size_label: deriveSizeLabel(plan, planId, name),
+    validity: deriveValidity(plan, planId, name),
+    cost_price: roundMoney(cost),
+    provider_code: planId
+  };
+}
+
 router.get('/summary', async (_req, res, next) => {
   try {
     const db = await getDb();
@@ -127,6 +228,108 @@ router.get('/plans', async (_req, res, next) => {
     const db = await getDb();
     const plans = await db.listDataPlans({ includeInactive: true });
     res.json({ plans });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Sync the catalog from VTUAgent GET /v1/data/plans. Upserts by
+// provider_code = plan_id (non-null only), sets cost_price to the VTUAgent
+// price and selling_price to cost + margin (default +10%, rounded up to the
+// nearest ₦10), preserving an existing selling price that is already above
+// cost. Plans whose provider_code is not a real VTUAgent plan_id (e.g. the
+// seeded placeholders) are deactivated (is_active = 0) so customers cannot
+// buy wrongly-priced plans.
+router.post('/plans/sync-vtuagent', async (req, res, next) => {
+  try {
+    const provider = getVtuProvider();
+    if (!provider || provider.name !== 'vtuagent' || typeof provider.listDataPlans !== 'function') {
+      return res.status(503).json({
+        error: 'VTUAgent is not the configured VTU provider. Set VTU_PROVIDER=vtuagent and VTUAGENT_API_KEY in the server environment, then redeploy.'
+      });
+    }
+
+    const marginPercent = req.body?.margin_percent === undefined
+      ? 10
+      : Number(req.body.margin_percent);
+    if (!Number.isFinite(marginPercent) || marginPercent < 0 || marginPercent > 100) {
+      return res.status(400).json({ error: 'margin_percent must be a number between 0 and 100.' });
+    }
+
+    const remotePlans = await provider.listDataPlans();
+    const normalizedByCode = new Map();
+    let skipped = 0;
+    for (const remote of remotePlans) {
+      const normalized = normalizeVtuAgentPlan(remote);
+      if (!normalized) {
+        skipped += 1;
+        continue;
+      }
+      normalizedByCode.set(normalized.provider_code, normalized);
+    }
+
+    // Never wipe the catalog on an empty/unusable provider response.
+    if (normalizedByCode.size === 0) {
+      return res.status(502).json({
+        error: 'VTUAgent returned no purchasable data plans (non-null plan_id with a valid network and price). Nothing was changed.'
+      });
+    }
+
+    const db = await getDb();
+    const existingPlans = await db.listDataPlans({ includeInactive: true });
+    const existingByCode = new Map(existingPlans.map((p) => [p.provider_code, p]));
+
+    let created = 0;
+    let updated = 0;
+    const matchedExistingIds = new Set();
+    for (const plan of normalizedByCode.values()) {
+      const existing = existingByCode.get(plan.provider_code);
+      const defaultSelling = Math.ceil((plan.cost_price * (1 + marginPercent / 100)) / 10) * 10;
+      const sellingPrice = existing && Number(existing.selling_price) > plan.cost_price
+        ? roundMoney(existing.selling_price)
+        : defaultSelling;
+      const fields = {
+        network: plan.network,
+        plan_type: mapVtuAgentPlanType(plan.rawType, existing?.plan_type || 'SME'),
+        name: plan.name,
+        size_label: plan.size_label,
+        validity: plan.validity,
+        cost_price: plan.cost_price,
+        selling_price: sellingPrice,
+        provider_code: plan.provider_code,
+        is_active: true
+      };
+      if (existing) {
+        matchedExistingIds.add(existing.id);
+        await db.updateDataPlan(existing.id, fields);
+        updated += 1;
+      } else {
+        await db.createDataPlan({ ...fields, is_popular: false, sort_order: 100 });
+        created += 1;
+      }
+    }
+
+    let deactivated = 0;
+    for (const existing of existingPlans) {
+      if (!matchedExistingIds.has(existing.id) && existing.is_active) {
+        await db.updateDataPlan(existing.id, { is_active: false });
+        deactivated += 1;
+      }
+    }
+
+    const plans = await db.listDataPlans({ includeInactive: true });
+    res.json({
+      ok: true,
+      fetched: remotePlans.length,
+      valid: normalizedByCode.size,
+      created,
+      updated,
+      deactivated,
+      skipped,
+      margin_percent: marginPercent,
+      plans,
+      message: `VTUAgent sync complete: ${created} created, ${updated} updated, ${deactivated} placeholder plan(s) deactivated${skipped ? `, ${skipped} skipped` : ''}.`
+    });
   } catch (err) {
     next(err);
   }
