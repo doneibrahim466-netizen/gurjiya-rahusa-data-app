@@ -54,6 +54,10 @@ export const config = {
       baseUrl: (process.env.CLUBKONNECT_BASE_URL || 'https://www.nellobytesystems.com').replace(/\/$/, ''),
       userId: (process.env.CLUBKONNECT_USER_ID || '').trim(),
       apiKey: (process.env.CLUBKONNECT_API_KEY || '').trim()
+    },
+    vtuagent: {
+      baseUrl: (process.env.VTUAGENT_BASE_URL || 'https://api.vtuagent.com').replace(/\/$/, ''),
+      apiKey: (process.env.VTUAGENT_API_KEY || '').trim()
     }
   },
 
@@ -97,9 +101,11 @@ export function getIntegrationStatus() {
   const clubkonnectConfigured = Boolean(
     config.vtu.clubkonnect.userId && config.vtu.clubkonnect.apiKey
   );
+  const vtuagentConfigured = Boolean(config.vtu.vtuagent.apiKey);
   const vtuConfigured =
     (vtuProvider === 'vtpass' && vtpassConfigured) ||
-    (vtuProvider === 'clubkonnect' && clubkonnectConfigured);
+    (vtuProvider === 'clubkonnect' && clubkonnectConfigured) ||
+    (vtuProvider === 'vtuagent' && vtuagentConfigured);
 
   return {
     dbMode: config.dbMode,
