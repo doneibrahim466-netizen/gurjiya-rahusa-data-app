@@ -100,9 +100,11 @@ function normalizeVtuAgentPlan(plan) {
   if (!plan || typeof plan !== 'object') return null;
   const planId = firstText(plan.plan_id);
   if (!planId || planId.length > 80) return null;
-  const network = VTUAGENT_NETWORK_MAP[String(plan.network || '').trim().toLowerCase()];
+  const network = VTUAGENT_NETWORK_MAP[String(plan.network || '').trim().toLowerCase().replace(/\s+/g, '')];
   if (!network) return null;
-  const cost = Number(plan.price ?? plan.cost_price ?? plan.api_price ?? plan.amount);
+  // VTUAgent price is a decimal string; strip currency/commas defensively.
+  const rawCost = plan.price ?? plan.cost_price ?? plan.api_price ?? plan.amount;
+  const cost = Number(String(rawCost ?? '').replace(/[₦,\s]/g, ''));
   if (!Number.isFinite(cost) || cost <= 0) return null;
   const name = truncate(
     firstText(plan.name, plan.title, plan.plan_name, plan.description, plan.label) || planId,
@@ -256,7 +258,16 @@ router.post('/plans/sync-vtuagent', async (req, res, next) => {
       return res.status(400).json({ error: 'margin_percent must be a number between 0 and 100.' });
     }
 
-    const remotePlans = await provider.listDataPlans();
+    let remotePlans;
+    try {
+      remotePlans = await provider.listDataPlans();
+    } catch (err) {
+      console.error('[VTUAgent sync] provider fetch failed:', err?.message || err);
+      return res.status(502).json({
+        error: `Could not fetch plans from VTUAgent: ${err?.message || 'provider request failed'}. Check VTUAGENT_API_KEY in Render and try again.`
+      });
+    }
+    if (!Array.isArray(remotePlans)) remotePlans = [];
     const normalizedByCode = new Map();
     let skipped = 0;
     for (const remote of remotePlans) {
@@ -281,6 +292,7 @@ router.post('/plans/sync-vtuagent', async (req, res, next) => {
 
     let created = 0;
     let updated = 0;
+    let failed = 0;
     const matchedExistingIds = new Set();
     for (const plan of normalizedByCode.values()) {
       const existing = existingByCode.get(plan.provider_code);
@@ -299,21 +311,38 @@ router.post('/plans/sync-vtuagent', async (req, res, next) => {
         provider_code: plan.provider_code,
         is_active: true
       };
-      if (existing) {
-        matchedExistingIds.add(existing.id);
-        await db.updateDataPlan(existing.id, fields);
-        updated += 1;
-      } else {
-        await db.createDataPlan({ ...fields, is_popular: false, sort_order: 100 });
-        created += 1;
+      // One bad plan (e.g. a DB constraint) must not abort the whole sync.
+      try {
+        if (existing) {
+          matchedExistingIds.add(existing.id);
+          await db.updateDataPlan(existing.id, fields);
+          updated += 1;
+        } else {
+          await db.createDataPlan({ ...fields, is_popular: false, sort_order: 100 });
+          created += 1;
+        }
+      } catch (err) {
+        failed += 1;
+        console.error(`[VTUAgent sync] failed to save plan ${plan.provider_code}:`, err?.message || err);
       }
+    }
+
+    if (created + updated === 0) {
+      console.error(`[VTUAgent sync] no plans saved (${failed} failed of ${normalizedByCode.size} valid).`);
+      return res.status(502).json({
+        error: `VTUAgent returned ${normalizedByCode.size} valid plan(s) but none could be saved to the database. Check Render logs for "[VTUAgent sync]".`
+      });
     }
 
     let deactivated = 0;
     for (const existing of existingPlans) {
       if (!matchedExistingIds.has(existing.id) && existing.is_active) {
-        await db.updateDataPlan(existing.id, { is_active: false });
-        deactivated += 1;
+        try {
+          await db.updateDataPlan(existing.id, { is_active: false });
+          deactivated += 1;
+        } catch (err) {
+          console.error(`[VTUAgent sync] failed to deactivate plan ${existing.id}:`, err?.message || err);
+        }
       }
     }
 
@@ -326,12 +355,16 @@ router.post('/plans/sync-vtuagent', async (req, res, next) => {
       updated,
       deactivated,
       skipped,
+      failed,
       margin_percent: marginPercent,
       plans,
-      message: `VTUAgent sync complete: ${created} created, ${updated} updated, ${deactivated} placeholder plan(s) deactivated${skipped ? `, ${skipped} skipped` : ''}.`
+      message: `VTUAgent sync complete: ${created} created, ${updated} updated, ${deactivated} placeholder plan(s) deactivated${skipped ? `, ${skipped} skipped` : ''}${failed ? `, ${failed} failed (see Render logs)` : ''}.`
     });
   } catch (err) {
-    next(err);
+    console.error('[VTUAgent sync] unexpected error:', err?.message || err, err?.stack || '');
+    return res.status(500).json({
+      error: `VTUAgent sync failed: ${err?.message || 'unexpected server error'}`
+    });
   }
 });
 
