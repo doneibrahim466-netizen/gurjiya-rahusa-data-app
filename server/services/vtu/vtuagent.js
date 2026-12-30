@@ -91,16 +91,29 @@ export const vtuagentProvider = {
   },
 
   async listDataPlans() {
-    const res = await fetch(`${apiBase()}/v1/data/plans`, {
-      method: 'GET',
-      headers: authHeaders(),
-      signal: AbortSignal.timeout(15000)
-    });
+    let res;
+    try {
+      res = await fetch(`${apiBase()}/v1/data/plans`, {
+        method: 'GET',
+        headers: authHeaders(),
+        signal: AbortSignal.timeout(30000)
+      });
+    } catch (err) {
+      throw new Error(`Could not reach VTUAgent to fetch data plans: ${err?.message || err}`);
+    }
     const json = await res.json().catch(() => ({}));
     if (!res.ok) {
-      throw new Error(json?.message || `VTUAgent data plans request failed (${res.status})`);
+      throw new Error(
+        `VTUAgent data plans request failed (${res.status}): ${json?.message || json?.error || 'unknown provider error'}`
+      );
     }
-    return Array.isArray(json?.data) ? json.data : [];
+    // Documented shape is { status, message, data: [...] }; tolerate
+    // { data: { plans: [...] } } / { plans: [...] } / bare array too.
+    if (Array.isArray(json?.data)) return json.data;
+    if (Array.isArray(json?.data?.plans)) return json.data.plans;
+    if (Array.isArray(json?.plans)) return json.plans;
+    if (Array.isArray(json)) return json;
+    return [];
   },
 
   async getBalance() {
