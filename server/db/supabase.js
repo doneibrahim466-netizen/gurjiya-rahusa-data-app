@@ -252,7 +252,7 @@ export function createSupabaseDb() {
       return data || null;
     },
     async listPayments({ user_id = null, status = null, method = null, limit = 100 } = {}) {
-      let query = supabase.from('payments').select('*, users(full_name,email)').order('created_at', { ascending: false }).limit(limit);
+      let query = supabase.from('payments').select('*, users!payments_user_id_fkey(full_name,email)').order('created_at', { ascending: false }).limit(limit);
       if (user_id) query = query.eq('user_id', user_id);
       if (status) query = query.eq('status', status);
       if (method) query = query.eq('method', method);
