@@ -125,6 +125,7 @@ export async function renderAdmin(container, { onCatalogRefresh }) {
                     <div class="flex gap-1">
                       <button class="btn btn-primary btn-sm" data-wallet-user="${u.id}">Wallet</button>
                       <button class="btn btn-outline btn-sm" data-toggle-user="${u.id}" data-status="${u.status}">${u.status === 'active' ? 'Suspend' : 'Activate'}</button>
+                      <button class="btn btn-outline btn-sm" data-role-user="${u.id}" data-role="${u.role}">${u.role === 'admin' ? 'Remove Admin' : 'Make Admin'}</button>
                     </div>
                   </td>
                 </tr>
@@ -435,6 +436,17 @@ export async function renderAdmin(container, { onCatalogRefresh }) {
           toast(`User status set to ${nextStatus}.`, 'success');
           await loadTab();
           render();
+        } catch (err) { toast(err.message, 'error'); }
+      });
+    });
+    container.querySelectorAll('[data-role-user]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const nextRole = btn.dataset.role === 'admin' ? 'user' : 'admin';
+        if (!confirm(`Change this user role to ${nextRole}?`)) return;
+        try {
+          await api.patch(`/admin/users/${btn.dataset.roleUser}`, { role: nextRole });
+          toast(`User role set to ${nextRole}.`, 'success');
+          await loadTab(); render();
         } catch (err) { toast(err.message, 'error'); }
       });
     });
