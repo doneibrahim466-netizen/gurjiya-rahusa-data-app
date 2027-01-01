@@ -123,6 +123,24 @@ export function createSupabaseDb() {
       assertOk(await supabase.from('password_resets').update({ used_at: new Date().toISOString() }).eq('id', id), 'markPasswordResetUsed');
     },
 
+    async listPasskeysByUserId(userId) {
+      return assertOk(
+        await supabase.from('passkeys').select('*').eq('user_id', userId).order('created_at', { ascending: true }),
+        'listPasskeysByUserId'
+      );
+    },
+    async findPasskeyByCredentialId(credentialId) {
+      const { data, error } = await supabase.from('passkeys').select('*').eq('credential_id', credentialId).maybeSingle();
+      if (error) throw error;
+      return data || null;
+    },
+    async createPasskey(payload) {
+      return assertOk(await supabase.from('passkeys').insert(payload).select('*').single(), 'createPasskey');
+    },
+    async updatePasskeyCounter(id, counter) {
+      assertOk(await supabase.from('passkeys').update({ counter }).eq('id', id), 'updatePasskeyCounter');
+    },
+
     async debitWalletAtomic({ user_id, amount, reference, description, actor_id = null }) {
       const { data, error } = await supabase.rpc('debit_wallet', {
         p_user_id: user_id,
