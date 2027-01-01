@@ -2,6 +2,7 @@ import { api } from '../api.js';
 import { state } from '../state.js';
 import { icons } from '../icons.js';
 import { escapeHtml, formatNaira, formatDate, copyText, toast, whatsappUrl } from '../utils.js';
+import { isPasskeySupported, registerPasskey } from '../passkey.js';
 
 export async function renderAccount(container, { query, onLogout, onInstallClick, onNotifChange }) {
   let tab = query?.get('tab') || 'profile';
@@ -81,6 +82,16 @@ export async function renderAccount(container, { query, onLogout, onInstallClick
             </form>
           </section>
         </div>
+
+        <section class="card card-lg mt-3">
+          <h3 class="card-title mb-2">Fingerprint Login</h3>
+          ${isPasskeySupported() ? `
+            <p class="card-sub mb-3">Enable fingerprint on this phone, then next time you can log in with your fingerprint instead of your password.</p>
+            <button type="button" class="btn btn-primary" id="enable-fingerprint-btn">👆 Enable Fingerprint Login</button>
+          ` : `
+            <div class="alert alert-info"><div>Fingerprint login is not supported on this phone or browser. Please keep using your password.</div></div>
+          `}
+        </section>
       ` : ''}
 
       ${tab === 'referrals' ? `
@@ -206,6 +217,21 @@ export async function renderAccount(container, { query, onLogout, onInstallClick
         e.target.reset();
       } catch (err) {
         toast(err.message, 'error');
+      }
+    });
+
+    container.querySelector('#enable-fingerprint-btn')?.addEventListener('click', async (e) => {
+      const btn = e.currentTarget;
+      btn.disabled = true;
+      btn.textContent = 'Touch fingerprint sensor...';
+      try {
+        const res = await registerPasskey();
+        toast(res.message || 'Fingerprint login enabled!', 'success');
+      } catch (err) {
+        toast(err.message, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '👆 Enable Fingerprint Login';
       }
     });
 

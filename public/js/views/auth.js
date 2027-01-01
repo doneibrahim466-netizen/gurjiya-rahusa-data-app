@@ -1,6 +1,7 @@
 import { api } from '../api.js';
 import { state } from '../state.js';
 import { toast, escapeHtml } from '../utils.js';
+import { isPasskeySupported, loginWithPasskey } from '../passkey.js';
 
 function authShell(title, subtitle, formHtml, footerHtml) {
   return `
@@ -68,6 +69,10 @@ export function renderLogin(container, { onAuthSuccess }) {
         </div>
         <button type="submit" class="btn btn-primary btn-block btn-lg" id="login-submit">Log In</button>
       </form>
+      ${isPasskeySupported() ? `
+        <button type="button" class="btn btn-outline btn-block btn-lg mt-2" id="login-fingerprint">👆 Login with Fingerprint</button>
+        <p class="text-muted mt-1" style="font-size:0.8rem;text-align:center">Enter your email above first. Fingerprint must be enabled in Account before first use.</p>
+      ` : ''}
     `,
     `Don't have an account? <a href="#/register">Create Account</a>`
   );
@@ -90,6 +95,24 @@ export function renderLogin(container, { onAuthSuccess }) {
       showAuthError(container, err.message);
       btn.disabled = false;
       btn.textContent = 'Log In';
+    }
+  });
+
+  container.querySelector('#login-fingerprint')?.addEventListener('click', async (e) => {
+    showAuthError(container, '');
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    btn.textContent = 'Touch fingerprint sensor...';
+    try {
+      const email = container.querySelector('#login-email').value.trim();
+      const res = await loginWithPasskey(email);
+      state.user = res.user;
+      toast(`Welcome back, ${res.user.full_name.split(' ')[0]}!`, 'success');
+      onAuthSuccess(res.user);
+    } catch (err) {
+      showAuthError(container, err.message);
+      btn.disabled = false;
+      btn.textContent = '👆 Login with Fingerprint';
     }
   });
 }
