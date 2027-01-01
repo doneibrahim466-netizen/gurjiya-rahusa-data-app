@@ -243,6 +243,17 @@ export function createSqliteDb() {
       value TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS passkeys (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      credential_id TEXT NOT NULL UNIQUE,
+      public_key TEXT NOT NULL,
+      counter INTEGER NOT NULL DEFAULT 0,
+      transports TEXT NOT NULL DEFAULT '[]',
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_passkeys_user ON passkeys(user_id);
   `);
 
   function runInTransaction(fn) {
@@ -381,6 +392,25 @@ export function createSqliteDb() {
     },
     async markPasswordResetUsed(id) {
       db.prepare(`UPDATE password_resets SET used_at = ? WHERE id = ?`).run(nowIso(), id);
+    },
+
+    // --- PASSKEYS (fingerprint login) ---
+    async listPasskeysByUserId(userId) {
+      return db.prepare(`SELECT * FROM passkeys WHERE user_id = ? ORDER BY created_at ASC`).all(userId);
+    },
+    async findPasskeyByCredentialId(credentialId) {
+      return db.prepare(`SELECT * FROM passkeys WHERE credential_id = ?`).get(credentialId) || null;
+    },
+    async createPasskey({ user_id, credential_id, public_key, counter = 0, transports = '[]' }) {
+      const id = crypto.randomUUID();
+      db.prepare(`
+        INSERT INTO passkeys (id, user_id, credential_id, public_key, counter, transports, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+      `).run(id, user_id, credential_id, public_key, counter, transports, nowIso());
+      return db.prepare(`SELECT * FROM passkeys WHERE id = ?`).get(id);
+    },
+    async updatePasskeyCounter(id, counter) {
+      db.prepare(`UPDATE passkeys SET counter = ? WHERE id = ?`).run(counter, id);
     },
 
     // --- ATOMIC WALLET OPERATIONS ---
