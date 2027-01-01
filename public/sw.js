@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gra-data-v2';
+const CACHE_NAME = 'gra-data-v3';
 const SHELL_ASSETS = [
   '/',
   '/index.html',
