@@ -12,12 +12,29 @@ export function renderBuyData(container, { query, onBalanceChange }) {
 
   const networks = ['MTN', 'AIRTEL', 'GLO', '9MOBILE'];
 
+  function sizeMB(p) {
+    const m = String(p.size_label || '').match(/([\d.]+)\s*(GB|MB)/i);
+    if (!m) return 0;
+    return parseFloat(m[1]) * (m[2].toUpperCase() === 'GB' ? 1024 : 1);
+  }
+  function validityDays(p) {
+    const m = String(p.validity || '').match(/(\d+)\s*day/i);
+    return m ? parseInt(m[1], 10) : 0;
+  }
+  // Hide bad-value plans: another plan on same network gives same/more data,
+  // same/longer validity, for same/less money. Keeps list customer-friendly.
+  function cleanPlans(plans) {
+    return plans.filter((p) => !plans.some((q) => q !== p &&
+      sizeMB(q) >= sizeMB(p) && validityDays(q) >= validityDays(p) &&
+      q.selling_price <= p.selling_price &&
+      (sizeMB(q) > sizeMB(p) || validityDays(q) > validityDays(p) || q.selling_price < p.selling_price)
+    )).sort((a, b) => sizeMB(a) - sizeMB(b) || a.selling_price - b.selling_price);
+  }
+
   function getFilteredPlans() {
-    return state.plans.filter((p) => {
-      if (p.network !== selectedNetwork) return false;
-      if (selectedType !== 'ALL' && p.plan_type !== selectedType) return false;
-      return true;
-    });
+    const net = state.plans.filter((p) => p.network === selectedNetwork);
+    const cleaned = cleanPlans(net);
+    return selectedType === 'ALL' ? cleaned : cleaned.filter((p) => p.plan_type === selectedType);
   }
 
   function render() {
