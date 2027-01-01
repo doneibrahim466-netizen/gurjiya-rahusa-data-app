@@ -1,4 +1,11 @@
 import express from 'express';
+import jwt from 'jsonwebtoken';
+import {
+  generateRegistrationOptions,
+  verifyRegistrationResponse,
+  generateAuthenticationOptions,
+  verifyAuthenticationResponse
+} from '@simplewebauthn/server';
 import { config } from '../config.js';
 import { getDb } from '../db/index.js';
 import { requireAuth, sanitizeUser, issueSessionCookie, clearSessionCookie } from '../middleware/auth.js';
@@ -187,6 +194,234 @@ router.post('/reset-password', async (req, res, next) => {
     await db.updateUser(reset.user_id, { password_hash });
     await db.markPasswordResetUsed(reset.id);
     res.json({ ok: true, message: 'Password reset successfully. You can now log in.' });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Fingerprint / passkey login (WebAuthn)
+// ---------------------------------------------------------------------------
+// The challenge is kept in a short-lived signed (JWT) httpOnly cookie, so it
+// survives Render restarts and needs no server-side session store. It relies
+// on JWT_SECRET being stable, exactly like the normal session cookie.
+// RP ID / origin are derived from the request Origin header (falling back to
+// x-forwarded-host / host) so the same code works on the Cloudflare proxy
+// domain (gurjiyarahusa.doneibrahim466.workers.dev, which forwards the
+// browser Origin) and on the onrender.com origin. A passkey registered on
+// one domain will not work on the other — customers use the workers.dev link.
+
+const PASSKEY_CHALLENGE_COOKIE = 'gra_passkey_challenge';
+const RP_NAME = 'Gurjiya Rahusa Data App';
+
+function getRpInfo(req) {
+  const originHeader = req.headers.origin;
+  if (originHeader) {
+    try {
+      const url = new URL(originHeader);
+      return { rpID: url.hostname, origin: url.origin };
+    } catch {
+      // fall through to host-based derivation
+    }
+  }
+  const host = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim();
+  const hostname = host.split(':')[0];
+  const proto = String(req.headers['x-forwarded-proto'] || (config.isProduction ? 'https' : 'http')).split(',')[0].trim();
+  return { rpID: hostname, origin: host ? `${proto}://${host}` : '' };
+}
+
+function setChallengeCookie(res, payload) {
+  const token = jwt.sign(payload, config.jwtSecret, { expiresIn: '5m' });
+  res.cookie(PASSKEY_CHALLENGE_COOKIE, token, {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: config.isProduction,
+    maxAge: 5 * 60 * 1000,
+    path: '/api/auth/passkey'
+  });
+}
+
+function readChallengeCookie(req, res, purpose) {
+  const token = req.cookies?.[PASSKEY_CHALLENGE_COOKIE];
+  res.clearCookie(PASSKEY_CHALLENGE_COOKIE, {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: config.isProduction,
+    path: '/api/auth/passkey'
+  });
+  if (!token) return null;
+  try {
+    const payload = jwt.verify(token, config.jwtSecret);
+    if (payload.purpose !== purpose || !payload.challenge) return null;
+    return payload;
+  } catch {
+    return null;
+  }
+}
+
+function parseTransports(value) {
+  if (Array.isArray(value)) return value;
+  try {
+    const parsed = JSON.parse(value || '[]');
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+router.post('/passkey/register/options', requireAuth, async (req, res, next) => {
+  try {
+    const { rpID } = getRpInfo(req);
+    if (!rpID) return res.status(400).json({ error: 'Could not determine this site address for fingerprint setup.' });
+    const db = await getDb();
+    const existing = await db.listPasskeysByUserId(req.user.id);
+    const options = await generateRegistrationOptions({
+      rpName: RP_NAME,
+      rpID,
+      userName: req.user.email,
+      userDisplayName: req.user.full_name,
+      userID: new TextEncoder().encode(String(req.user.id)),
+      attestationType: 'none',
+      excludeCredentials: existing.map((p) => ({ id: p.credential_id, transports: parseTransports(p.transports) })),
+      authenticatorSelection: {
+        authenticatorAttachment: 'platform',
+        residentKey: 'preferred',
+        userVerification: 'preferred'
+      }
+    });
+    setChallengeCookie(res, { purpose: 'register', challenge: options.challenge, user_id: req.user.id });
+    res.json(options);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/passkey/register/verify', requireAuth, async (req, res, next) => {
+  try {
+    const saved = readChallengeCookie(req, res, 'register');
+    if (!saved || String(saved.user_id) !== String(req.user.id)) {
+      return res.status(400).json({ error: 'Fingerprint setup expired. Please tap Enable Fingerprint Login again.' });
+    }
+    const response = req.body?.response;
+    if (!response?.id || !response?.response?.attestationObject) {
+      return res.status(400).json({ error: 'Invalid fingerprint response. Please try again.' });
+    }
+    const { rpID, origin } = getRpInfo(req);
+    let verification;
+    try {
+      verification = await verifyRegistrationResponse({
+        response,
+        expectedChallenge: saved.challenge,
+        expectedOrigin: origin,
+        expectedRPID: rpID,
+        requireUserVerification: false
+      });
+    } catch {
+      return res.status(400).json({ error: 'Fingerprint setup could not be verified. Please try again.' });
+    }
+    if (!verification.verified || !verification.registrationInfo) {
+      return res.status(400).json({ error: 'Fingerprint setup could not be verified. Please try again.' });
+    }
+
+    const { credential } = verification.registrationInfo;
+    const db = await getDb();
+    const existing = await db.findPasskeyByCredentialId(credential.id);
+    if (existing && String(existing.user_id) !== String(req.user.id)) {
+      return res.status(409).json({ error: 'This fingerprint is already linked to another account.' });
+    }
+    if (!existing) {
+      await db.createPasskey({
+        user_id: req.user.id,
+        credential_id: credential.id,
+        public_key: Buffer.from(credential.publicKey).toString('base64url'),
+        counter: credential.counter || 0,
+        transports: JSON.stringify(credential.transports || response.response.transports || [])
+      });
+    }
+    res.json({ ok: true, message: 'Fingerprint login enabled! Next time, tap Login with Fingerprint.' });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/passkey/login/options', async (req, res, next) => {
+  try {
+    const email = String(req.body?.email || '').trim().toLowerCase();
+    if (!email) {
+      return res.status(400).json({ error: 'Enter your email address first, then tap Login with Fingerprint.' });
+    }
+    const db = await getDb();
+    const user = await db.findUserByEmail(email);
+    const passkeys = user ? await db.listPasskeysByUserId(user.id) : [];
+    if (!user || passkeys.length === 0) {
+      return res.status(404).json({
+        error: 'Fingerprint login is not enabled for this account yet. Log in with your password, then enable it in Account first.'
+      });
+    }
+    if (user.status === 'suspended') {
+      return res.status(403).json({ error: 'Your account has been suspended. Contact customer support on WhatsApp.' });
+    }
+    const { rpID } = getRpInfo(req);
+    if (!rpID) return res.status(400).json({ error: 'Could not determine this site address for fingerprint login.' });
+    const options = await generateAuthenticationOptions({
+      rpID,
+      allowCredentials: passkeys.map((p) => ({ id: p.credential_id, transports: parseTransports(p.transports) })),
+      userVerification: 'preferred'
+    });
+    setChallengeCookie(res, { purpose: 'login', challenge: options.challenge, user_id: user.id });
+    res.json(options);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/passkey/login/verify', async (req, res, next) => {
+  try {
+    const saved = readChallengeCookie(req, res, 'login');
+    if (!saved) {
+      return res.status(400).json({ error: 'Fingerprint login expired. Please tap Login with Fingerprint again.' });
+    }
+    const response = req.body?.response;
+    if (!response?.id || !response?.response?.signature) {
+      return res.status(400).json({ error: 'Invalid fingerprint response. Please try again.' });
+    }
+    const db = await getDb();
+    const passkey = await db.findPasskeyByCredentialId(response.id);
+    if (!passkey || String(passkey.user_id) !== String(saved.user_id)) {
+      return res.status(401).json({ error: 'Fingerprint not recognized for this account. Enable fingerprint in Account first, or use your password.' });
+    }
+    const user = await db.findUserById(passkey.user_id);
+    if (!user) {
+      return res.status(401).json({ error: 'Account not found. Please log in with your password.' });
+    }
+    if (user.status === 'suspended') {
+      return res.status(403).json({ error: 'Your account has been suspended. Contact customer support on WhatsApp.' });
+    }
+    const { rpID, origin } = getRpInfo(req);
+    let verification;
+    try {
+      verification = await verifyAuthenticationResponse({
+        response,
+        expectedChallenge: saved.challenge,
+        expectedOrigin: origin,
+        expectedRPID: rpID,
+        requireUserVerification: false,
+        credential: {
+          id: passkey.credential_id,
+          publicKey: new Uint8Array(Buffer.from(passkey.public_key, 'base64url')),
+          counter: Number(passkey.counter) || 0,
+          transports: parseTransports(passkey.transports)
+        }
+      });
+    } catch {
+      return res.status(401).json({ error: 'Fingerprint login failed. Please try again or use your password.' });
+    }
+    if (!verification.verified) {
+      return res.status(401).json({ error: 'Fingerprint login failed. Please try again or use your password.' });
+    }
+    await db.updatePasskeyCounter(passkey.id, verification.authenticationInfo.newCounter);
+    issueSessionCookie(res, user);
+    res.json({ user: sanitizeUser(user) });
   } catch (err) {
     next(err);
   }
