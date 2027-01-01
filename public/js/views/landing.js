@@ -12,7 +12,7 @@ export function renderLanding(container, { onInstallClick }) {
       <header class="landing-nav">
         <div class="landing-nav-inner">
           <a href="#/" class="brand-lockup">
-            <img src="/icons/gra-mark.svg" alt="GRA Logo" />
+            <img src="/icons/gra-logo.png" alt="GRA Logo" />
             <div>
               <div class="brand-name">GURJIYA RAHUSA</div>
               <div class="brand-sub">Data App · Nigeria</div>
@@ -58,7 +58,7 @@ export function renderLanding(container, { onInstallClick }) {
           <div class="hero-showcase">
             <div class="hero-showcase-head">
               <div class="brand-lockup">
-                <img src="/icons/gra-mark.svg" alt="GRA" style="width:36px;height:36px" />
+                <img src="/icons/gra-logo.png" alt="GRA" style="width:36px;height:36px" />
                 <div>
                   <div class="brand-name" style="font-size:0.86rem">Live Bundle Rates</div>
                   <div class="brand-sub" style="font-size:0.65rem">Updated in Naira (₦)</div>
@@ -143,7 +143,7 @@ export function renderLanding(container, { onInstallClick }) {
       <footer class="landing-footer">
         <div class="landing-footer-inner">
           <div class="flex items-center gap-2">
-            <img src="/icons/gra-mark.svg" alt="GRA" width="32" height="32" style="border-radius:8px" />
+            <img src="/icons/gra-logo.png" alt="GRA" width="32" height="32" style="border-radius:8px" />
             <div>
               <strong style="color:#fff">GURJIYA RAHUSA DATA APP</strong>
               <div style="font-size:0.78rem;opacity:0.75">Nigeria · Mobile Data, Airtime &amp; Digital Services</div>

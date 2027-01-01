@@ -11,7 +11,7 @@ export async function renderHome(container, { onInstallClick }) {
     ${state.deferredInstallPrompt && !state.pwaBannerDismissed ? `
       <div class="pwa-banner" id="home-pwa-banner">
         <div class="pwa-banner-info">
-          <img src="/icons/gra-mark.svg" alt="GRA" />
+          <img src="/icons/gra-logo.png" alt="GRA" />
           <div>
             <strong>Install Gurjiya Rahusa App</strong>
             <span>Add to your Android home screen for instant one-tap access.</span>

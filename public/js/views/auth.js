@@ -8,14 +8,14 @@ function authShell(title, subtitle, formHtml, footerHtml) {
     <div class="auth-page">
       <div class="auth-brand-panel">
         <a href="#/" class="brand-lockup" style="position:relative;z-index:1">
-          <img src="/icons/gra-mark.svg" alt="GRA Logo" style="width:46px;height:46px" />
+          <img src="/icons/gra-logo.png" alt="GRA Logo" style="width:46px;height:46px" />
           <div>
             <div class="brand-name" style="color:#fff;font-size:1.05rem">GURJIYA RAHUSA</div>
             <div class="brand-sub" style="color:var(--gold-400)">DATA APP · NIGERIA</div>
           </div>
         </a>
         <div class="auth-panel-content">
-          <img src="/icons/gra-logo.svg" alt="GRA Emblem" width="88" height="88" style="border-radius:20px;box-shadow:0 14px 30px rgba(0,0,0,0.28)" />
+          <img src="/icons/gra-logo.png" alt="GRA Emblem" width="88" height="88" style="border-radius:20px;box-shadow:0 14px 30px rgba(0,0,0,0.28)" />
           <h1>Affordable Nigerian data &amp; airtime in your pocket.</h1>
           <p>Fast wallet funding, clear Naira pricing on MTN, Airtel, Glo, and 9mobile, referral rewards, and reliable customer support on WhatsApp.</p>
         </div>
@@ -27,7 +27,7 @@ function authShell(title, subtitle, formHtml, footerHtml) {
       <div class="auth-form-panel">
         <div class="auth-card">
           <a href="#/" class="auth-card-logo">
-            <img src="/icons/gra-mark.svg" alt="GRA" width="38" height="38" style="border-radius:9px" />
+            <img src="/icons/gra-logo.png" alt="GRA" width="38" height="38" style="border-radius:9px" />
             <div>
               <div class="brand-name">GURJIYA RAHUSA</div>
               <div class="brand-sub">DATA APP</div>
