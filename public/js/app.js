@@ -112,7 +112,7 @@ function renderShell(activePath, contentRenderer) {
     <div class="shell">
       <aside class="sidebar">
         <a href="#/home" class="sidebar-brand">
-          <img src="/icons/gra-mark.svg" alt="GRA Logo" />
+          <img src="/icons/gra-logo.png" alt="GRA Logo" />
           <div>
             <div class="brand-name">GURJIYA RAHUSA</div>
             <div class="brand-sub">Data App · NG</div>
@@ -144,7 +144,7 @@ function renderShell(activePath, contentRenderer) {
       <div class="main-area">
         <header class="topbar">
           <div class="topbar-left">
-            <img src="/icons/gra-mark.svg" alt="GRA" class="topbar-mobile-logo" />
+            <img src="/icons/gra-logo.png" alt="GRA" class="topbar-mobile-logo" />
             <h1 class="topbar-title">${escapeHtml(ROUTE_TITLES[activePath] || 'GRA Data')}</h1>
           </div>
           <div class="topbar-right">

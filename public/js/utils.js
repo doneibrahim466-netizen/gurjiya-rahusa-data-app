@@ -112,7 +112,7 @@ export function showReceiptModal(tx) {
     title: 'Transaction Receipt',
     bodyHtml: `
       <div class="receipt-header">
-        <img src="/icons/gra-mark.svg" alt="GRA" />
+        <img src="/icons/gra-logo.png" alt="GRA" />
         <div class="fw-800" style="color:var(--green-900)">GURJIYA RAHUSA DATA APP</div>
         <div class="text-muted" style="font-size:0.8rem">Digital Transaction Receipt</div>
         <div class="mt-2"><span class="badge badge-${escapeHtml(tx.status)}">${escapeHtml(tx.status)}</span></div>
