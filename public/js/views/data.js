@@ -24,11 +24,38 @@ export function renderBuyData(container, { query, onBalanceChange }) {
   // Hide bad-value plans: another plan on same network gives same/more data,
   // same/longer validity, for same/less money. Keeps list customer-friendly.
   function cleanPlans(plans) {
-    return plans.filter((p) => !plans.some((q) => q !== p &&
+    // 1) Hide bad-value plans: another plan gives same/more data, same/longer
+    //    validity, for same/less money.
+    let kept = plans.filter((p) => !plans.some((q) => q !== p &&
       sizeMB(q) >= sizeMB(p) && validityDays(q) >= validityDays(p) &&
       q.selling_price <= p.selling_price &&
       (sizeMB(q) > sizeMB(p) || validityDays(q) > validityDays(p) || q.selling_price < p.selling_price)
-    )).sort((a, b) => sizeMB(a) - sizeMB(b) || a.selling_price - b.selling_price);
+    ));
+    // 2) Remove exact duplicates (same size, validity and price).
+    const seen = new Set();
+    kept = kept.filter((p) => {
+      const key = `${sizeMB(p)}|${validityDays(p)}|${p.selling_price}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    // 3) For each size keep only the cheapest plan, plus the cheapest
+    //    30-day plan when it is a different one. Simple list for customers.
+    const bySize = new Map();
+    for (const p of kept) {
+      const s = sizeMB(p);
+      if (!bySize.has(s)) bySize.set(s, []);
+      bySize.get(s).push(p);
+    }
+    const out = [];
+    for (const group of bySize.values()) {
+      const cheapest = [...group].sort((a, b) => a.selling_price - b.selling_price)[0];
+      out.push(cheapest);
+      const monthly = group.filter((p) => validityDays(p) >= 28)
+        .sort((a, b) => a.selling_price - b.selling_price)[0];
+      if (monthly && monthly !== cheapest) out.push(monthly);
+    }
+    return out.sort((a, b) => sizeMB(a) - sizeMB(b) || a.selling_price - b.selling_price);
   }
 
   function getFilteredPlans() {
