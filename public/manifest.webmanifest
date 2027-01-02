@@ -7,7 +7,7 @@
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "theme_color": "#064531",
+  "theme_color": "#141b4d",
   "background_color": "#042E20",
   "categories": ["finance", "utilities"],
   "icons": [
