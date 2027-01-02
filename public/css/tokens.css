@@ -1,37 +1,37 @@
 /* ==============================================================================
    GURJIYA RAHUSA DATA APP — Design System Tokens
-   Brand Palette: Deep Emerald Dark Green, Crisp White, and Metallic Gold
+   Brand Palette: Deep Navy, Electric Blue, and Violet (matches new logo)
    ============================================================================== */
 
 :root {
-  /* Core Brand Greens */
-  --green-950: #022016;
-  --green-900: #042e20;
-  --green-800: #064531;
-  --green-700: #0a5c41;
-  --green-600: #0e7553;
-  --green-500: #149368;
-  --green-100: #e3f5ee;
-  --green-50:  #f2faf6;
+  /* Core Brand Navy/Blue */
+  --green-950: #070b24;
+  --green-900: #0b1033;
+  --green-800: #141b4d;
+  --green-700: #1d2a7a;
+  --green-600: #2b3fd1;
+  --green-500: #4f46e5;
+  --green-100: #e6e9ff;
+  --green-50:  #f3f5ff;
 
-  /* Luxury Metallic Gold */
-  --gold-700: #8f6310;
-  --gold-600: #b8841d;
-  --gold-500: #d9a42f;
-  --gold-400: #f2c14e;
-  --gold-300: #f8da85;
-  --gold-100: #fef6df;
+  /* Violet Accent */
+  --gold-700: #6d28d9;
+  --gold-600: #7c3aed;
+  --gold-500: #8b5cf6;
+  --gold-400: #a78bfa;
+  --gold-300: #c4b5fd;
+  --gold-100: #f1eaff;
 
   /* Crisp Neutrals */
   --white:    #ffffff;
-  --surface:  #f6f8f7;
-  --surface-alt: #eef2f0;
-  --border:   #dfe6e2;
-  --border-strong: #c8d3cd;
-  --text-900: #0f211a;
-  --text-700: #2b4239;
-  --text-500: #566e64;
-  --text-400: #7f948b;
+  --surface:  #f5f6fc;
+  --surface-alt: #eceef9;
+  --border:   #dde1f2;
+  --border-strong: #c3c9e6;
+  --text-900: #10142e;
+  --text-700: #2b3054;
+  --text-500: #565d85;
+  --text-400: #8288ad;
 
   /* Semantic Status */
   --success-bg: #e6f6ef;
@@ -66,11 +66,11 @@
   --radius-xl: 26px;
 
   /* Shadows */
-  --shadow-xs: 0 1px 2px rgba(4, 46, 32, 0.05);
-  --shadow-sm: 0 4px 14px rgba(4, 46, 32, 0.07);
-  --shadow-md: 0 12px 30px rgba(4, 46, 32, 0.11);
-  --shadow-lg: 0 22px 48px rgba(4, 46, 32, 0.18);
-  --shadow-gold: 0 8px 22px rgba(217, 164, 47, 0.28);
+  --shadow-xs: 0 1px 2px rgba(11, 16, 51, 0.05);
+  --shadow-sm: 0 4px 14px rgba(11, 16, 51, 0.07);
+  --shadow-md: 0 12px 30px rgba(11, 16, 51, 0.11);
+  --shadow-lg: 0 22px 48px rgba(11, 16, 51, 0.18);
+  --shadow-gold: 0 8px 22px rgba(139, 92, 246, 0.28);
 
   /* Transitions */
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
